@@ -1,0 +1,2 @@
+# Parsing values files and writing YAML settings objects. Nothing else is needed (tests use unittest).
+PyYAML==6.0.3

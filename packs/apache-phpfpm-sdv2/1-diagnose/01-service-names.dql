@@ -1,0 +1,10 @@
+// Read-only. Which service names exist, on how many hosts, from which process groups?
+// Symptom to look for: Apache names like "<host>:443" (one per host), PHP-FPM services with
+// the same name on many hosts. Run: dtctl query -f 1-diagnose/01-service-names.dql -o json
+fetch spans, from:-2h
+| filter span.kind == "server" and in(dt.process_group.detected_name, array("Apache Web Server httpd", "PHP-FPM"))
+| summarize spans = count(), hosts = countDistinct(host.name), entities = countDistinct(dt.smartscape.service),
+            example_host = takeFirst(host.name),
+            by:{dt.service.name, dt.host_group.id, dt.process_group.detected_name}
+| sort spans desc
+| limit 200

@@ -1,0 +1,7 @@
+// Read-only. Current SERVICE entities whose name contains a text. Usage:
+//   dtctl query -f 1-diagnose/04-smartscape-entities.dql --set text=<substring> -o json
+smartscapeNodes SERVICE
+| filter contains(name, "{{.text}}")
+| fields id, name, lifetime
+| sort name asc
+| limit 500

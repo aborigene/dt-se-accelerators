@@ -1,0 +1,10 @@
+# Customer-specific values and outputs never go into git
+values.*.yaml
+!values.example.yaml
+customers/
+out/
+.leakwords
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

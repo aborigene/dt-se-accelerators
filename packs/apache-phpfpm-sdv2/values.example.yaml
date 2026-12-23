@@ -1,0 +1,29 @@
+# Copy to values.<customer>.yaml (git-ignored) and adapt. All names below are fictional.
+
+apache:
+  # One Service Detection rule is generated per prefix. Do NOT add a trailing '-' or '*':
+  # the renderer builds the host.name glob "<prefix>-*" (trailing hyphen avoids overlap,
+  # e.g. 'ws' must not match hosts 'wsx-01').
+  prefixes:
+    - webapp      # hosts webapp-01, webapp-02, ...  -> service "webapp"
+    - batch       # hosts batch-01, batch-02, ...    -> service "batch"
+    - ws
+    - wsx
+  # Value of dt.process_group.detected_name for Apache (default shown).
+  process_group_name: "Apache Web Server httpd"
+
+phpfpm:
+  enabled: true
+  process_group_name: "PHP-FPM"
+  # Must contain {dt.host_group.id}: that is what yields one service per host group.
+  name_template: "PHP on FPM pool www - {dt.host_group.id}"
+
+host_groups:
+  # wildcard: every host group matching `pattern` joins SDv2 automatically (low maintenance;
+  #           a NEW Apache prefix without its own rule falls back to the SDv2 default name).
+  # explicit: only the listed host groups join SDv2 (safer; edit the list for every new group).
+  mode: wildcard
+  pattern: "*-Prod"
+  explicit:
+    - Nodes-Prod
+    - Batch-Prod

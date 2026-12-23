@@ -1,0 +1,8 @@
+// Read-only. One server span of a given service, to inspect attributes (host.name,
+// dt.host_group.id, http.server_name, ...). Usage:
+//   dtctl query -f 1-diagnose/03-one-server-span.dql --set service=<dt.service.name> -o json
+// Remember: rule conditions accept RESOURCE attributes only (host.name, dt.host_group.id,
+// dt.process_group.detected_name), not span attributes such as http.server_name.
+fetch spans, from:-30m
+| filter span.kind == "server" and dt.service.name == "{{.service}}"
+| limit 1

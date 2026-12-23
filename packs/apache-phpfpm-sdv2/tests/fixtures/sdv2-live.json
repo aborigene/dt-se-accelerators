@@ -1,0 +1,13 @@
+[
+  {
+    "objectId": "EXAMPLE-OBJECT-ID",
+    "schemaId": "builtin:service-detection-v2-for-oneagent",
+    "scope": "",
+    "value": {
+      "condition": "",
+      "conditionForFaaS": "isNotNull(aws.region) and isNotNull(aws.account.id)",
+      "enableSDV2ForFaaS": true,
+      "enableSDV2ForKubernetesWorkloads": true
+    }
+  }
+]

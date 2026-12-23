@@ -1,0 +1,63 @@
+name: apache-phpfpm-sdv2
+version: 0.1.0
+owner: TODO-assign-owner            # placeholder: the SE responsible for this pack
+summary: >
+  Groups per-host Apache httpd services (named "<ServerName>:<port>") into one service per
+  prefix, and groups per-host PHP-FPM services into one service per host group, using
+  Service Detection v2 rules and the SDv2 opt-in for generic workloads.
+status: draft                       # draft | validated. Becomes "validated" after a second, independent run.
+
+validated_on:
+  date: 2026-12-23
+  customer_runs: 1                  # no customer name on purpose
+  dtctl: "0.20.1"
+  oneagent_apache_module: "1.351 (observed in span attributes)"
+  dynatrace_saas_version: "to confirm"
+
+min_dtctl_version: "0.20.1"         # the only version this pack was tested with
+
+schemas:
+  - builtin:service-detection-rules            # created (one object per rule)
+  - builtin:service-detection-v2-for-oneagent  # read-modify-write, 2 fields only
+
+# Not verified against the installed dtctl: confirm before relying on it.
+required_scopes_to_confirm:
+  - settings:objects:read
+  - settings:objects:write
+  - storage:spans:read
+  - storage:smartscape:read          # smartscapeNodes queries
+
+preconditions:
+  - id: single-sdv2-object
+    text: "Exactly one builtin:service-detection-v2-for-oneagent object exists."
+    check: "dtctl get settings --schema builtin:service-detection-v2-for-oneagent -o json  # expect a list of length 1"
+  - id: services-are-per-host
+    text: "Apache services are named '<host>:<port>' (SDv1 naming); PHP-FPM services share one name across hosts."
+    check: "dtctl query -f 1-diagnose/01-service-names.dql -o json"
+  - id: common-host-attribute
+    text: "Hosts of one logical service share a host.name prefix and a host group."
+    check: "dtctl query -f 1-diagnose/02-hosts-per-host-group.dql -o json"
+  - id: inbound-requests
+    text: "The processes serve inbound requests (not cron-only / CLI workloads)."
+    check: "span.kind == server spans exist for the target processes (see 1-diagnose/01)"
+
+variables:
+  - {name: apache.prefixes, type: "list[string]", required: true, pattern: "^[A-Za-z0-9][A-Za-z0-9_.]*(-[A-Za-z0-9_.]+)*$", example: [webapp, batch], description: "host.name prefixes, one service each"}
+  - {name: apache.process_group_name, type: string, required: false, default: "Apache Web Server httpd", description: "dt.process_group.detected_name of Apache"}
+  - {name: phpfpm.enabled, type: bool, required: false, default: true, description: "also group PHP-FPM"}
+  - {name: phpfpm.process_group_name, type: string, required: false, default: "PHP-FPM", description: "dt.process_group.detected_name of PHP-FPM"}
+  - {name: phpfpm.name_template, type: string, required: false, default: "PHP on FPM pool www - {dt.host_group.id}", description: "must contain {dt.host_group.id}"}
+  - {name: host_groups.mode, type: enum, required: true, values: [wildcard, explicit], description: "how SDv2 is scoped"}
+  - {name: host_groups.pattern, type: string, required: "if mode=wildcard", example: "*-Prod", description: "DQL matcher pattern, must contain '*'"}
+  - {name: host_groups.explicit, type: "list[string]", required: "if mode=explicit", example: [Nodes-Prod], description: "exact host group names"}
+
+apply_order:
+  - "out/apache-phpfpm-sdv2/10-apache-*.yaml"
+  - "out/apache-phpfpm-sdv2/20-phpfpm.yaml"
+  - "out/apache-phpfpm-sdv2/90-sdv2-oneagent.yaml"   # always last
+mandatory_after_apply: "python3 3-validate/validate.py --values <values file>"
+
+rollback: >
+  Delete the created rules (dtctl delete settings <objectId>) and restore the two any-workload
+  fields of the SDv2 object from out/<pack>/backup/sdv2-live.json. dtctl 0.20.1 has no settings
+  history, so the backup written by `render.py sdv2` is the source of truth. See 4-rollback/.

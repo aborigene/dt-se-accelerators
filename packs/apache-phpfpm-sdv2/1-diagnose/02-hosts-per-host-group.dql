@@ -1,0 +1,7 @@
+// Read-only. Host name prefixes per host group: confirms a common host.name prefix and that
+// each prefix lives in its own host group. Compare the prefixes with values.<customer>.yaml.
+fetch spans, from:-2h
+| filter span.kind == "server" and in(dt.process_group.detected_name, array("Apache Web Server httpd", "PHP-FPM"))
+| summarize hosts = countDistinct(host.name), example_host = takeFirst(host.name),
+            by:{dt.host_group.id, dt.process_group.detected_name}
+| sort dt.host_group.id asc
